@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>測量座標格式整合轉檔工具（CSV / CNT / B90）</title>
+  <style>
+    :root {
+      --primary: #2b579a;
+      --primary-hover: #1e3f73;
+      --green: #217346;
+      --green-hover: #165232;
+      --b90: #1d4ed8;
+      --b90-hover: #1e40af;
+      --dl: #0f766e;
+      --dl-hover: #115e59;
+      --danger: #cf222e;
+      --danger-bg: #fff5f5;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #59636e;
+    }
+    * { box-sizing: border-box; font-family: "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .page-shell {
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.12fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .page-shell.single-col {
+      max-width: 920px;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.08);
+      padding: 26px 30px;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    h1 { margin: 0; font-size: 22px; color: var(--primary); }
+    h2 { margin: 0 0 4px 0; font-size: 18px; color: var(--text); }
+    .subtitle { margin: 0 0 18px 0; font-size: 13.5px; color: var(--muted); }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .mode-card {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 22px 18px;
+      background: #fafbfc;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mode-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.07);
+    }
+    .mode-card.to-cnt:hover { border-color: var(--primary); background: #f5f9ff; }
+    .mode-card.to-csv:hover { border-color: var(--green); background: #f3faf6; }
+    .mode-card.b90-to-csv:hover { border-color: var(--b90); background: #eff6ff; }
+    .mode-badge {
+      display: inline-block;
+      width: fit-content;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .to-cnt .mode-badge { background: #e7f0fd; color: var(--primary); }
+    .to-csv .mode-badge { background: #e6f4ea; color: var(--green); }
+    .b90-to-csv .mode-badge { background: #dbeafe; color: var(--b90); }
+    .mode-title { font-size: 18px; font-weight: 700; color: var(--text); }
+    .mode-desc { font-size: 13px; line-height: 1.6; color: var(--muted); }
+    .btn-back {
+      background: #eef2f6;
+      color: #333c45;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-back:hover { background: #e2e8f0; }
+    .drop-zone {
+      border: 2px dashed #9ab0d1;
+      border-radius: 10px;
+      background: #f8fbff;
+      padding: 24px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--primary);
+      background: #eef4fc;
+    }
+    .drop-zone p { margin: 4px 0; font-size: 15px; font-weight: 700; }
+    .drop-zone span { font-size: 12.5px; color: var(--muted); }
+    .options-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: #f6f8fa;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .options-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .options-row label, .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .checkbox-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+    select, input[type="text"], input[type="number"] {
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      background: #fff;
+    }
+    input[type="number"] { width: 70px; }
+    .btn-sm {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--primary);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-sm:hover { background: #eef6ff; border-color: var(--primary); }
+    .btn-sm.reset { color: #59636e; }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    button.action-btn {
+      border: none;
+      border-radius: 8px;
+      padding: 11px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+    }
+    .btn-convert { background: var(--primary); }
+    .btn-convert:hover { background: var(--primary-hover); }
+    .btn-download { background: var(--dl); }
+    .btn-download:hover:not(:disabled) { background: var(--dl-hover); }
+    .btn-download:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+      opacity: 0.75;
+    }
+    .btn-clear { background: #6e7781; }
+    .btn-clear:hover { background: #525961; }
+    .status {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #eef6ff;
+      color: #0969da;
+      font-size: 13.5px;
+      display: none;
+    }
+    .file-list {
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      display: none;
+    }
+    .file-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      gap: 8px;
+    }
+    .file-item:last-child { border-bottom: none; }
+    .file-item.active-file { background: #eef6ff; font-weight: 600; }
+    .file-meta { display: flex; align-items: center; gap: 8px; }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #e6f4ea;
+      color: #137333;
+      white-space: nowrap;
+    }
+    .badge.pending { background: #f1f5f9; color: #475569; }
+    .btn-mini-dl {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #0f766e;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-mini-dl:disabled { color: #94a3b8; cursor: not-allowed; }
+
+    .panel-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .file-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: #f6f8fa;
+      color: var(--text);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .view-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .view-switch button {
+      border: none;
+      background: #fff;
+      color: var(--muted);
+      padding: 5px 10px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .view-switch button.active {
+      background: #e7f0fd;
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .data-section { margin-bottom: 14px; }
+    .data-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .table-wrap {
+      max-height: 250px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      font-family: Consolas, "Courier New", monospace;
+    }
+    th, td {
+      padding: 5px 8px;
+      border-bottom: 1px solid #eceff2;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f6f8fa;
+      font-family: "Microsoft JhengHei", sans-serif;
+      font-weight: 700;
+      z-index: 1;
+    }
+    .pt-edit-input {
+      width: 92px;
+      padding: 3px 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-family: Consolas, monospace;
+      font-size: 12.5px;
+    }
+    .pt-edit-input.modified {
+      border-color: #d97706;
+      background: #fffbeb;
+      font-weight: 700;
+    }
+    .btn-del-row {
+      border: 1px solid #f1aeb5;
+      background: var(--danger-bg);
+      color: var(--danger);
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-del-row:hover { background: var(--danger); color: #fff; }
+    textarea.raw-box {
+      width: 100%;
+      height: 170px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12.5px;
+      resize: vertical;
+      background: #fafbfc;
+    }
+    .empty-tip {
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13.5px;
+      background: #fafbfc;
+    }
+    .hidden { display: none; }
+    @media (max-width: 960px) {
+      .page-shell { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell single-col" id="pageShell">
+    <div class="card">
+      <div id="selectorView">
+        <h1>測量座標格式整合轉檔工具</h1>
+        <p class="subtitle">請選擇轉檔模式（純本機瀏覽器運算，檔案不會上傳至任何伺服器）：</p>
+
+        <div class="mode-grid">
+          <button type="button" class="mode-card to-cnt" onclick="enterMode('csvToCnt')">
+            <span class="mode-badge">模式 1</span>
+            <span class="mode-title">CSV 轉 CNT</span>
+            <span class="mode-desc">
+              將 <strong>.csv</strong> 轉為 <strong>.cnt</strong>（Tab 分隔、N/E 固定 3 位小數），可選是否刪除全部高程 (Z)。
+            </span>
+          </button>
+
+          <button type="button" class="mode-card to-csv" onclick="enterMode('cntToCsv')">
+            <span class="mode-badge">模式 2</span>
+            <span class="mode-title">CNT 轉 CSV</span>
+            <span class="mode-desc">
+              將 <strong>.cnt</strong> 轉為 <strong>.csv</strong>（逗號分隔、去除尾端多餘 0），支援補齊預設高程 (Z)。
+            </span>
+          </button>
+
+          <button type="button" class="mode-card b90-to-csv" onclick="enterMode('b90ToCsv')">
+            <span class="mode-badge">模式 3</span>
+            <span class="mode-title">B90 轉 CSV</span>
+            <span class="mode-desc">
+              直接刪除 <strong>.b90</strong> 前 4 行、點號提取「:」號後方，座標固定 3 位小數轉出 <strong>.csv</strong>。
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div id="converterView" class="hidden">
+        <div class="header-row">
+          <h1 id="modeHeading">CSV 轉 CNT</h1>
+          <button type="button" class="btn-back" id="btnBack">← 返回選擇模式</button>
+        </div>
+        <p class="subtitle" id="modeSubtitle">請選擇或拖曳檔案進行轉換。</p>
+
+        <div class="drop-zone" id="dropZone">
+          <p id="dropPrompt">點擊選擇檔案，或將檔案拖曳至此處</p>
+          <span>支援多檔批次載入，右側可修改或刪除點號</span>
+          <input type="file" id="fileInput" multiple hidden />
+        </div>
+
+        <!-- 模式 1：CSV 轉 CNT 高程選項 -->
+        <div class="options-box hidden" id="cntOptionsBox">
+          <label class="checkbox-label">
+            <input type="checkbox" id="removeAllZ" checked />
+            刪除全部高程 (Z)
+          </label>
+          <span style="color:#59636e;font-size:12.5px;">
+            （勾選時僅輸出「點號\tN\tE」3 欄；取消勾選時若 CSV 含有第 4 欄高程，將一併保留輸出）
+          </span>
+        </div>
+
+        <!-- 模式 2：CNT 轉 CSV 預設高程 -->
+        <div class="options-box hidden" id="csvOptionsBox">
+          <div class="options-row">
+            <label>
+              預設高程 (Z)：
+              <input type="text" id="defaultZCsv" placeholder="可留空" style="width:92px;" />
+            </label>
+            <span style="color:#59636e;font-size:12.5px;">（若 CNT 僅 3 欄，可補齊第 4 欄）</span>
+          </div>
+        </div>
+
+        <!-- 模式 3：B90 轉 CSV 欄位與格式設定 -->
+        <div class="options-box hidden" id="b90OptionsBox">
+          <div style="font-weight:700;">B90 擷取與輸出設定（直接刪除前 4 行、點號取「:」號後方）：</div>
+          <div class="options-row">
+            <label>刪除前幾行：<input type="number" id="skipTopLines" value="4" min="0" /></label>
+            <label>小數位數：
+              <select id="b90Decimal">
+                <option value="3" selected>固定 3 位小數</option>
+                <option value="trim">去尾端多餘 0</option>
+                <option value="2">固定 2 位小數</option>
+                <option value="raw">原字串</option>
+              </select>
+            </label>
+            <label>預設高程 (Z)：<input type="text" id="defaultZB90" placeholder="可留空" style="width:92px;" /></label>
+            <button type="button" class="btn-sm" id="btnReParseB90">重新套用設定</button>
+          </div>
+        </div>
+
+        <!-- 點號批次修改與還原 -->
+        <div class="options-box">
+          <div style="font-weight:700;">點號批次修改（作用於目前檢視檔案）：</div>
+          <div class="options-row">
+            <label>前綴：<input type="text" id="ptPrefix" placeholder="如 P-" style="width:74px;" /></label>
+            <label>後綴：<input type="text" id="ptSuffix" placeholder="如 -A" style="width:74px;" /></label>
+            <button type="button" class="btn-sm" id="btnApplyAffix">套用前後綴</button>
+          </div>
+          <div class="options-row">
+            <label>尋找：<input type="text" id="ptFind" placeholder="原字串" style="width:74px;" /></label>
+            <label>取代為：<input type="text" id="ptReplace" placeholder="新字串" style="width:74px;" /></label>
+            <button type="button" class="btn-sm" id="btnReplacePt">取代點號</button>
+          </div>
+          <div class="options-row">
+            <button type="button" class="btn-sm" id="btnStripDotNum">「.」後續數字清空（如 1.03 → 1）</button>
+            <label class="checkbox-label">
+              <input type="checkbox" id="autoStripDotNum" />
+              載入時自動執行
+            </label>
+          </div>
+          <div class="options-row">
+            <label>起始編號：<input type="number" id="ptStartNum" value="1" /></label>
+            <button type="button" class="btn-sm" id="btnRenumber">依序重編</button>
+            <button type="button" class="btn-sm reset" id="btnResetPt">還原原始點位</button>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="action-btn btn-convert" id="btnConvert">1. 開始轉換</button>
+          <button type="button" class="action-btn btn-download" id="btnDownloadAll" disabled>2. 下載全部檔案</button>
+          <button type="button" class="action-btn btn-clear" id="btnClear">清除清單</button>
+        </div>
+
+        <div class="status" id="statusBox"></div>
+        <div class="file-list" id="fileList"></div>
+      </div>
+    </div>
+
+    <div class="card hidden" id="rightDataPanel">
+      <div class="panel-toolbar">
+        <div>
+          <h2>資料檢視與點號編輯</h2>
+          <p class="subtitle" style="margin:0;">可直接修改點號或按「刪除」移除該點號</p>
+        </div>
+        <div class="view-switch">
+          <button type="button" id="btnViewTable" class="active">表格編輯</button>
+          <button type="button" id="btnViewRaw">純文字檢視</button>
+        </div>
+      </div>
+
+      <div class="file-tabs" id="fileTabs"></div>
+      <div id="emptyDataTip" class="empty-tip" style="margin-top:12px;">
+        尚未載入檔案。<br />請在左側選擇或拖曳檔案後進行檢視與轉換。
+      </div>
+
+      <div id="dataContentArea" class="hidden" style="margin-top:12px;">
+        <div class="data-section">
+          <div class="data-section-title">
+            <span id="sourceTitle">原始資料</span>
+            <span id="sourceCount">0 筆</span>
+          </div>
+          <div id="sourceTableWrap" class="table-wrap"></div>
+          <textarea id="sourceRawBox" class="raw-box hidden" readonly></textarea>
+        </div>
+
+        <div class="data-section" style="margin-bottom:0;">
+          <div class="data-section-title">
+            <span id="convertedTitle">轉換結果</span>
+            <span id="convertedCount">尚未轉換</span>
+          </div>
+          <div id="convertedTableWrap" class="table-wrap"></div>
+          <textarea id="convertedRawBox" class="raw-box hidden" readonly></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const pageShell = document.getElementById("pageShell");
+    const selectorView = document.getElementById("selectorView");
+    const converterView = document.getElementById("converterView");
+    const rightDataPanel = document.getElementById("rightDataPanel");
+    const modeHeading = document.getElementById("modeHeading");
+    const modeSubtitle = document.getElementById("modeSubtitle");
+    const dropZone = document.getElementById("dropZone");
+    const dropPrompt = document.getElementById("dropPrompt");
+    const fileInput = document.getElementById("fileInput");
+
+    const cntOptionsBox = document.getElementById("cntOptionsBox");
+    const csvOptionsBox = document.getElementById("csvOptionsBox");
+    const b90OptionsBox = document.getElementById("b90OptionsBox");
+    const removeAllZCheckbox = document.getElementById("removeAllZ");
+    const autoStripDotNumCheckbox = document.getElementById("autoStripDotNum");
+    const skipTopLinesInput = document.getElementById("skipTopLines");
+    const b90DecimalSelect = document.getElementById("b90Decimal");
+
+    const btnConvert = document.getElementById("btnConvert");
+    const btnDownloadAll = document.getElementById("btnDownloadAll");
+    const btnBack = document.getElementById("btnBack");
+    const btnClear = document.getElementById("btnClear");
+    const statusBox = document.getElementById("statusBox");
+    const fileListEl = document.getElementById("fileList");
+
+    const fileTabsEl = document.getElementById("fileTabs");
+    const emptyDataTip = document.getElementById("emptyDataTip");
+    const dataContentArea = document.getElementById("dataContentArea");
+    const btnViewTable = document.getElementById("btnViewTable");
+    const btnViewRaw = document.getElementById("btnViewRaw");
+    const sourceTitle = document.getElementById("sourceTitle");
+    const sourceCount = document.getElementById("sourceCount");
+    const sourceTableWrap = document.getElementById("sourceTableWrap");
+    const sourceRawBox = document.getElementById("sourceRawBox");
+    const convertedTitle = document.getElementById("convertedTitle");
+    const convertedCount = document.getElementById("convertedCount");
+    const convertedTableWrap = document.getElementById("convertedTableWrap");
+    const convertedRawBox = document.getElementById("convertedRawBox");
+
+    let currentMode = "csvToCnt";
+    let viewMode = "table";
+    let fileRecords = [];
+    let activeIndex = 0;
+
+    // 點號內有 "." 且後方為數字開頭時，清空 "." 及其後續數字，僅保留 "." 前方
+    function stripDotAndFollowingDigits(pt) {
+      const s = String(pt ?? "");
+      const dotIdx = s.indexOf(".");
+      if (dotIdx === -1) return s;
+      const head = s.slice(0, dotIdx);
+      const tail = s.slice(dotIdx + 1);
+      if (/^\d/.test(tail)) {
+        return head;
+      }
+      return s;
+    }
+
+    function enterMode(mode) {
+      currentMode = mode;
+      resetWorkspace();
+      selectorView.classList.add("hidden");
+      converterView.classList.remove("hidden");
+      rightDataPanel.classList.remove("hidden");
+      pageShell.classList.remove("single-col");
+
+      cntOptionsBox.classList.add("hidden");
+      csvOptionsBox.classList.add("hidden");
+      b90OptionsBox.classList.add("hidden");
+
+      if (mode === "csvToCnt") {
+        modeHeading.textContent = "CSV 轉 CNT";
+        modeHeading.style.color = "var(--primary)";
+        modeSubtitle.textContent = "讀取 .csv 轉為 .cnt，可選是否刪除全部高程 (Z) 與修改/刪除點號。";
+        dropPrompt.textContent = "點擊選擇 .csv 檔案，或將檔案拖曳至此處";
+        fileInput.accept = ".csv,.txt";
+        cntOptionsBox.classList.remove("hidden");
+        btnConvert.style.background = "var(--primary)";
+        btnDownloadAll.textContent = "2. 下載全部 .CNT";
+      } else if (mode === "cntToCsv") {
+        modeHeading.textContent = "CNT 轉 CSV";
+        modeHeading.style.color = "var(--green)";
+        modeSubtitle.textContent = "讀取 .cnt 轉為 .csv，支援去除尾端多餘 0 與補齊預設高程 (Z)。";
+        dropPrompt.textContent = "點擊選擇 .cnt 檔案，或將檔案拖曳至此處";
+        fileInput.accept = ".cnt,.txt";
+        csvOptionsBox.classList.remove("hidden");
+        btnConvert.style.background = "var(--green)";
+        btnDownloadAll.textContent = "2. 下載全部 .CSV";
+      } else {
+        modeHeading.textContent = "B90 轉 CSV";
+        modeHeading.style.color = "var(--b90)";
+        modeSubtitle.textContent = "直接刪除 .b90 前 4 行、點號提取「:」號後方，座標固定 3 位小數轉為 .csv。";
+        dropPrompt.textContent = "點擊選擇 .b90 / .txt 檔案，或將檔案拖曳至此處";
+        fileInput.accept = ".b90,.txt,.csv";
+        b90OptionsBox.classList.remove("hidden");
+        btnConvert.style.background = "var(--b90)";
+        btnDownloadAll.textContent = "2. 下載全部 .CSV";
+      }
+    }
+
+    function updateDownloadAvailability() {
+      btnDownloadAll.disabled = !fileRecords.some(r => r.convertedText !== null);
+    }
+
+    function resetWorkspace() {
+      fileRecords = [];
+      activeIndex = 0;
+      fileInput.value = "";
+      fileListEl.style.display = "none";
+      fileListEl.innerHTML = "";
+      statusBox.style.display = "none";
+      statusBox.textContent = "";
+      updateDownloadAvailability();
+      renderRightPanel();
+    }
+
+    function markDirty(rec) {
+      rec.convertedText = null;
+      rec.convertedName = null;
+      updateDownloadAvailability();
+      renderFileList();
+    }
+
+    function markAllDirty() {
+      fileRecords.forEach(markDirty);
+    }
+
+    function showStatus(msg, isError = false) {
+      statusBox.style.display = "block";
+      statusBox.style.background = isError ? "#ffebe9" : "#eef6ff";
+      statusBox.style.color = isError ? "#cf222e" : "#0969da";
+      statusBox.textContent = msg;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function splitByMode(line, mode) {
+      if (mode === "comma") return line.split(",").map(s => s.trim());
+      if (mode === "tab") return line.split("\t").map(s => s.trim());
+      if (mode === "whitespace") return line.trim().split(/\s+/);
+      if (line.includes(",")) return line.split(",").map(s => s.trim());
+      if (line.includes("\t")) return line.split("\t").map(s => s.trim());
+      return line.trim().split(/\s+/);
+    }
+
+    function parseSourceText(text) {
+      const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+      const rows = [];
+
+      if (currentMode === "csvToCnt") {
+        for (const raw of lines) {
+          const line = raw.trim();
+          if (!line) continue;
+          const parts = line.split(",").map(s => s.trim());
+          if (parts.length >= 3) rows.push(parts);
+        }
+        return rows;
+      }
+
+      if (currentMode === "cntToCsv") {
+        for (const raw of lines) {
+          const line = raw.trim();
+          if (!line) continue;
+          const parts = splitByMode(line, "auto");
+          if (parts.length >= 3) rows.push(parts);
+        }
+        return rows;
+      }
+
+      // b90ToCsv：直接刪除前 N 行（預設 4 行），點號提取 ":" 號後方第一個欄位，後接 Y, X
+      const skipCount = Math.max(0, parseInt(skipTopLinesInput.value, 10) || 0);
+      const targetLines = lines.slice(skipCount);
+
+      for (const raw of targetLines) {
+        const line = raw.trim();
+        if (!line || !line.includes(":")) continue;
+        const afterColon = line.split(":").slice(1).join(":").trim();
+        const tokens = afterColon.split(/\s+/).filter(Boolean);
+        if (tokens.length >= 3) {
+          const ptVal = tokens[0];
+          const yVal = tokens[1];
+          const xVal = tokens[2];
+          if (ptVal && !Number.isNaN(Number(yVal)) && !Number.isNaN(Number(xVal))) {
+            rows.push([ptVal, yVal, xVal]);
+          }
+        }
+      }
+      return rows;
+    }
+
+    function formatTrimFloat(valStr) {
+      const num = Number(String(valStr).trim());
+      if (!Number.isFinite(num)) return String(valStr).trim();
+      return num.toFixed(3).replace(/\.?0+$/, "");
+    }
+
+    function formatB90Coord(valStr) {
+      const mode = b90DecimalSelect.value;
+      const trimmed = String(valStr).trim();
+      if (!trimmed || mode === "raw") return trimmed;
+      const num = Number(trimmed);
+      if (!Number.isFinite(num)) return trimmed;
+      if (mode === "2") return num.toFixed(2);
+      if (mode === "trim") return num.toFixed(3).replace(/\.?0+$/, "");
+      return num.toFixed(3);
+    }
+
+    function convertRecord(rec) {
+      const rows = rec.rows;
+      if (currentMode === "csvToCnt") {
+        const removeAllZ = removeAllZCheckbox.checked;
+        const out = [];
+        for (const p of rows) {
+          if (p.length < 3) continue;
+          const pt = String(p[0]).trim();
+          const nNum = Number(p[1]);
+          const eNum = Number(p[2]);
+          const nVal = Number.isFinite(nNum) ? nNum.toFixed(3) : String(p[1]).trim();
+          const eVal = Number.isFinite(eNum) ? eNum.toFixed(3) : String(p[2]).trim();
+          if (!removeAllZ && p.length >= 4 && String(p[3]).trim() !== "") {
+            const zNum = Number(p[3]);
+            const zVal = Number.isFinite(zNum) ? zNum.toFixed(3) : String(p[3]).trim();
+            out.push(`${pt}\t${nVal}\t${eVal}\t${zVal}`);
+          } else {
+            out.push(`${pt}\t${nVal}\t${eVal}`);
+          }
+        }
+        return out.length ? out.join("\r\n") + "\r\n" : "";
+      }
+
+      if (currentMode === "cntToCsv") {
+        const defaultZ = document.getElementById("defaultZCsv").value.trim();
+        const out = [];
+        for (const p of rows) {
+          if (p.length < 3) continue;
+          const row = [String(p[0]).trim(), formatTrimFloat(p[1]), formatTrimFloat(p[2])];
+          if (p.length >= 4 && String(p[3]).trim() !== "") {
+            row.push(String(p[3]).trim());
+          } else if (defaultZ !== "") {
+            row.push(defaultZ);
+          }
+          out.push(row.join(","));
+        }
+        return out.length ? out.join("\r\n") + "\r\n" : "";
+      }
+
+      // b90ToCsv
+      const defaultZ = document.getElementById("defaultZB90").value.trim();
+      const out = [];
+      for (const r of rows) {
+        const pt = String(r[0] ?? "").trim();
+        const y = formatB90Coord(r[1] ?? "");
+        const x = formatB90Coord(r[2] ?? "");
+        if (defaultZ !== "") {
+          out.push(`${pt},${y},${x},${defaultZ}`);
+        } else {
+          out.push(`${pt},${y},${x}`);
+        }
+      }
+      return out.length ? out.join("\r\n") + "\r\n" : "";
+    }
+
+    function applyAutoDotStripIfEnabled(rec) {
+      if (autoStripDotNumCheckbox.checked) {
+        rec.rows.forEach(r => { r[0] = stripDotAndFollowingDigits(r[0]); });
+      }
+    }
+
+    function reParseAllB90Records() {
+      for (const rec of fileRecords) {
+        const parsed = parseSourceText(rec.rawText);
+        rec.origRows = parsed.map(r => [...r]);
+        rec.rows = parsed.map(r => [...r]);
+        applyAutoDotStripIfEnabled(rec);
+        markDirty(rec);
+      }
+      renderRightPanel();
+    }
+
+    async function handleFiles(files) {
+      if (!files || files.length === 0) return;
+      const records = [];
+      for (const f of Array.from(files)) {
+        const rawText = await f.text();
+        const parsed = parseSourceText(rawText);
+        const rec = {
+          file: f,
+          name: f.name,
+          rawText,
+          origRows: parsed.map(r => [...r]),
+          rows: parsed.map(r => [...r]),
+          convertedText: null,
+          convertedName: null
+        };
+        applyAutoDotStripIfEnabled(rec);
+        records.push(rec);
+      }
+      fileRecords = records;
+      activeIndex = 0;
+      updateDownloadAvailability();
+      renderFileList();
+      renderRightPanel();
+      showStatus(`已載入 ${fileRecords.length} 個檔案，可修改或刪除點號後按「1. 開始轉換」。`);
+    }
+
+    function renderFileList() {
+      if (!fileRecords.length) {
+        fileListEl.style.display = "none";
+        return;
+      }
+      fileListEl.style.display = "block";
+      fileListEl.innerHTML = fileRecords.map((rec, idx) => {
+        const done = rec.convertedText !== null;
+        return `
+          <div class="file-item ${idx === activeIndex ? "active-file" : ""}" onclick="selectFile(${idx})" style="cursor:pointer;">
+            <span>${escapeHtml(rec.name)}</span>
+            <div class="file-meta">
+              <span class="badge ${done ? "" : "pending"}">${done ? "已轉換" : "待轉換"}</span>
+              <button type="button" class="btn-mini-dl" ${done ? "" : "disabled"} onclick="event.stopPropagation(); downloadSingle(${idx})">下載</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function selectFile(idx) {
+      activeIndex = idx;
+      renderFileList();
+      renderRightPanel();
+    }
+
+    function onPtEdit(rowIdx, val) {
+      const rec = fileRecords[activeIndex];
+      if (!rec || !rec.rows[rowIdx]) return;
+      rec.rows[rowIdx][0] = val;
+      markDirty(rec);
+      const el = document.getElementById(`pt-input-${rowIdx}`);
+      if (el) {
+        const origPt = rec.origRows[rowIdx] ? rec.origRows[rowIdx][0] : "";
+        el.classList.toggle("modified", val !== origPt);
+      }
+    }
+
+    function onDeleteRow(rowIdx) {
+      const rec = fileRecords[activeIndex];
+      if (!rec || !rec.rows[rowIdx]) return;
+      const pt = rec.rows[rowIdx][0] || `#${rowIdx + 1}`;
+      rec.rows.splice(rowIdx, 1);
+      markDirty(rec);
+      renderRightPanel();
+      showStatus(`已刪除點號「${pt}」（剩餘 ${rec.rows.length} 筆），請按「1. 開始轉換」更新結果。`);
+    }
+
+    function buildSourceTable(rec, headers) {
+      if (!rec.rows.length) return `<div style="padding:14px;color:#59636e;">無點位資料</div>`;
+      const maxCols = Math.max(headers.length, ...rec.rows.map(r => r.length));
+      const ths = Array.from({ length: maxCols }, (_, i) => `<th>${escapeHtml(headers[i] || `欄位 ${i + 1}`)}</th>`).join("");
+      const trs = rec.rows.map((r, idx) => {
+        const origPt = rec.origRows[idx] ? rec.origRows[idx][0] : null;
+        const isMod = origPt !== null && r[0] !== origPt;
+        const firstTd = `<td><input id="pt-input-${idx}" type="text" class="pt-edit-input ${isMod ? "modified" : ""}" value="${escapeHtml(r[0] ?? "")}" oninput="onPtEdit(${idx}, this.value)" /></td>`;
+        const restTds = Array.from({ length: maxCols - 1 }, (_, c) => `<td>${escapeHtml(r[c + 1] ?? "")}</td>`).join("");
+        const delTd = `<td><button type="button" class="btn-del-row" onclick="onDeleteRow(${idx})">刪除</button></td>`;
+        return `<tr><td style="color:#8c959f;">${idx + 1}</td>${firstTd}${restTds}${delTd}</tr>`;
+      }).join("");
+      return `<table><thead><tr><th>#</th>${ths}<th>操作</th></tr></thead><tbody>${trs}</tbody></table>`;
+    }
+
+    function buildResultTable(text, isCsv, headers) {
+      const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean);
+      const rows = lines.map(l => isCsv ? l.split(",") : l.split("\t"));
+      if (!rows.length) return `<div style="padding:14px;color:#59636e;">無可顯示的資料列</div>`;
+      const maxCols = Math.max(headers.length, ...rows.map(r => r.length));
+      const ths = Array.from({ length: maxCols }, (_, i) => `<th>${escapeHtml(headers[i] || `欄位 ${i + 1}`)}</th>`).join("");
+      const trs = rows.map((r, idx) => {
+        const tds = Array.from({ length: maxCols }, (_, c) => `<td>${escapeHtml(r[c] ?? "")}</td>`).join("");
+        return `<tr><td style="color:#8c959f;">${idx + 1}</td>${tds}</tr>`;
+      }).join("");
+      return `<table><thead><tr><th>#</th>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
+    }
+
+    function renderRightPanel() {
+      if (!fileRecords.length) {
+        fileTabsEl.innerHTML = "";
+        emptyDataTip.classList.remove("hidden");
+        dataContentArea.classList.add("hidden");
+        return;
+      }
+      emptyDataTip.classList.add("hidden");
+      dataContentArea.classList.remove("hidden");
+      fileTabsEl.innerHTML = fileRecords.map((rec, idx) => `
+        <button type="button" class="tab-btn ${idx === activeIndex ? "active" : ""}" onclick="selectFile(${idx})">${escapeHtml(rec.name)}</button>
+      `).join("");
+
+      const rec = fileRecords[activeIndex];
+      sourceTitle.textContent = `原始資料（${rec.name}）`;
+      sourceCount.textContent = `${rec.rows.length} 筆`;
+
+      const srcHeaders = currentMode === "b90ToCsv"
+        ? ["點號", "縱座標 (Y)", "橫座標 (X)"]
+        : ["點號", "N 座標", "E 座標", "高程 (Z)"];
+
+      if (viewMode === "table") {
+        sourceTableWrap.classList.remove("hidden");
+        sourceRawBox.classList.add("hidden");
+        sourceTableWrap.innerHTML = buildSourceTable(rec, srcHeaders);
+      } else {
+        sourceTableWrap.classList.add("hidden");
+        sourceRawBox.classList.remove("hidden");
+        sourceRawBox.value = rec.rawText;
+      }
+
+      if (rec.convertedText !== null) {
+        const outIsCsv = currentMode !== "csvToCnt";
+        const outHeaders = outIsCsv
+          ? ["點號", "縱座標 (Y)", "橫座標 (X)"]
+          : (removeAllZCheckbox.checked ? ["點號", "N 座標", "E 座標"] : ["點號", "N 座標", "E 座標", "高程 (Z)"]);
+        const count = rec.convertedText.replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean).length;
+        convertedTitle.textContent = `轉換結果（${rec.convertedName}）`;
+        convertedCount.textContent = `${count} 筆`;
+        if (viewMode === "table") {
+          convertedTableWrap.classList.remove("hidden");
+          convertedRawBox.classList.add("hidden");
+          convertedTableWrap.innerHTML = buildResultTable(rec.convertedText, outIsCsv, outHeaders);
+        } else {
+          convertedTableWrap.classList.add("hidden");
+          convertedRawBox.classList.remove("hidden");
+          convertedRawBox.value = rec.convertedText;
+        }
+      } else {
+        convertedTitle.textContent = "轉換結果";
+        convertedCount.textContent = "尚未轉換";
+        convertedTableWrap.classList.remove("hidden");
+        convertedRawBox.classList.add("hidden");
+        convertedTableWrap.innerHTML = `<div style="padding:14px;color:#59636e;">按下左側「1. 開始轉換」後顯示結果。</div>`;
+        convertedRawBox.value = "";
+      }
+    }
+
+    function triggerDownload(filename, content) {
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function replaceExt(filename, ext) {
+      const idx = filename.lastIndexOf(".");
+      return (idx !== -1 ? filename.slice(0, idx) : filename) + ext;
+    }
+
+    function downloadSingle(idx) {
+      const rec = fileRecords[idx];
+      if (!rec || rec.convertedText === null) return;
+      triggerDownload(rec.convertedName, rec.convertedText);
+      showStatus(`已下載 ${rec.convertedName}。`);
+    }
+
+    btnBack.addEventListener("click", () => {
+      resetWorkspace();
+      converterView.classList.add("hidden");
+      rightDataPanel.classList.add("hidden");
+      pageShell.classList.add("single-col");
+      selectorView.classList.remove("hidden");
+    });
+
+    removeAllZCheckbox.addEventListener("change", () => {
+      if (currentMode === "csvToCnt" && fileRecords.length) {
+        markAllDirty();
+        renderRightPanel();
+      }
+    });
+
+    b90DecimalSelect.addEventListener("change", () => {
+      if (currentMode === "b90ToCsv" && fileRecords.length) {
+        markAllDirty();
+        renderRightPanel();
+      }
+    });
+
+    dropZone.addEventListener("click", () => fileInput.click());
+    dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+    dropZone.addEventListener("drop", e => { e.preventDefault(); dropZone.classList.remove("dragover"); handleFiles(e.dataTransfer.files); });
+    fileInput.addEventListener("change", e => handleFiles(e.target.files));
+
+    btnViewTable.addEventListener("click", () => { viewMode = "table"; btnViewTable.classList.add("active"); btnViewRaw.classList.remove("active"); renderRightPanel(); });
+    btnViewRaw.addEventListener("click", () => { viewMode = "raw"; btnViewRaw.classList.add("active"); btnViewTable.classList.remove("active"); renderRightPanel(); });
+
+    document.getElementById("btnReParseB90").addEventListener("click", () => {
+      if (!fileRecords.length) return showStatus("請先載入檔案！", true);
+      reParseAllB90Records();
+      showStatus("已依最新 B90 設定重新解析。");
+    });
+
+    document.getElementById("btnApplyAffix").addEventListener("click", () => {
+      if (!fileRecords.length) return;
+      const pre = document.getElementById("ptPrefix").value;
+      const suf = document.getElementById("ptSuffix").value;
+      const rec = fileRecords[activeIndex];
+      rec.rows.forEach(r => { r[0] = `${pre}${r[0]}${suf}`; });
+      markDirty(rec);
+      renderRightPanel();
+    });
+
+    document.getElementById("btnReplacePt").addEventListener("click", () => {
+      if (!fileRecords.length) return showStatus("請先載入檔案！", true);
+      const findStr = document.getElementById("ptFind").value;
+      const replaceStr = document.getElementById("ptReplace").value;
+      if (!findStr) return showStatus("請輸入要尋找的字串！", true);
+      const rec = fileRecords[activeIndex];
+      rec.rows.forEach(r => { r[0] = String(r[0] ?? "").split(findStr).join(replaceStr); });
+      markDirty(rec);
+      renderRightPanel();
+      showStatus(`已將點號中「${findStr}」取代為「${replaceStr}」，請按「1. 開始轉換」更新結果。`);
+    });
+
+    document.getElementById("btnStripDotNum").addEventListener("click", () => {
+      if (!fileRecords.length) return showStatus("請先載入檔案！", true);
+      const rec = fileRecords[activeIndex];
+      let changedCount = 0;
+      rec.rows.forEach(r => {
+        const before = String(r[0] ?? "");
+        const after = stripDotAndFollowingDigits(before);
+        if (after !== before) changedCount++;
+        r[0] = after;
+      });
+      markDirty(rec);
+      renderRightPanel();
+      showStatus(`已清空 ${changedCount} 筆點號的「.」與後續數字，請按「1. 開始轉換」更新結果。`);
+    });
+
+    document.getElementById("btnRenumber").addEventListener("click", () => {
+      if (!fileRecords.length) return;
+      const start = parseInt(document.getElementById("ptStartNum").value, 10);
+      if (Number.isNaN(start)) return showStatus("請輸入有效起始編號！", true);
+      const rec = fileRecords[activeIndex];
+      rec.rows.forEach((r, i) => { r[0] = String(start + i); });
+      markDirty(rec);
+      renderRightPanel();
+    });
+
+    document.getElementById("btnResetPt").addEventListener("click", () => {
+      if (!fileRecords.length) return;
+      const rec = fileRecords[activeIndex];
+      rec.rows = rec.origRows.map(r => [...r]);
+      markDirty(rec);
+      renderRightPanel();
+    });
+
+    btnConvert.addEventListener("click", () => {
+      if (!fileRecords.length) return showStatus("請先選擇或拖曳至少一個檔案！", true);
+      const ext = currentMode === "csvToCnt" ? ".cnt" : ".csv";
+      for (const rec of fileRecords) {
+        rec.convertedText = convertRecord(rec);
+        rec.convertedName = replaceExt(rec.name, ext);
+      }
+      updateDownloadAvailability();
+      renderFileList();
+      renderRightPanel();
+      showStatus(`已完成 ${fileRecords.length} 個檔案轉換，確認右側結果後可按「2. 下載全部檔案」。`);
+    });
+
+    btnDownloadAll.addEventListener("click", () => {
+      const ready = fileRecords.filter(r => r.convertedText !== null);
+      if (!ready.length) return showStatus("尚無已轉換檔案，請先按「1. 開始轉換」。", true);
+      ready.forEach(r => triggerDownload(r.convertedName, r.convertedText));
+      showStatus(`已下載 ${ready.length} 個檔案。`);
+    });
+
+    btnClear.addEventListener("click", resetWorkspace);
+  </script>
+</body>
+</html>
